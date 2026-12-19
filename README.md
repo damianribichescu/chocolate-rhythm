@@ -4,7 +4,7 @@ A lightweight, single-file web app for practicing **rhythm reading**. Place note
 
 It's not a full music notation editor — no key signatures, ties, chords, or export formats. The goal is simply to make it easy to build a short rhythmic phrase, see it notated correctly, and hear it, as a practice/teaching aid.
 
-**Live demo:** _add your GitHub Pages URL here, e.g. `https://yourusername.github.io/chocolate-rhythm/`_
+**Live demo:** _add your GitHub Pages URL here, e.g. `https://damianribichescu.github.io/chocolate-rhythm/`_
 
 ---
 
