@@ -841,7 +841,7 @@
         var beamable = pItem.kind === 'note' && (pItem.duration === 'eighth' || pItem.duration === 'sixteenth');
         if(!beamable){ p++; continue; }
         var q = p + 1;
-        while(q < laid.length && laid[q].item.kind === 'note' && laid[q].item.duration === pItem.duration && !!laid[q].item.dotted === !!pItem.dotted){
+        while(q < laid.length && laid[q].item.kind === 'note' && (laid[q].item.duration === 'eighth' || laid[q].item.duration === 'sixteenth')){
           q++;
         }
         var chunkStart = p;
@@ -861,7 +861,7 @@
               e.groupStemUp = stemUp;
               e.beamTargetY = beamY;
             });
-            beamGroups.push({entries: group, duration: pItem.duration, stemUp: stemUp, dir: dir, beamY: beamY});
+            beamGroups.push({entries: group, stemUp: stemUp, dir: dir, beamY: beamY});
           }
           chunkStart = chunkEnd;
         }
@@ -908,10 +908,19 @@
         var stemXs = g.entries.map(function(e){ return e.groupStemUp ? e.cx + 6.7 : e.cx - 6.7; });
         var x1 = stemXs[0], x2 = stemXs[stemXs.length - 1];
         parts.push(beamBar(x1, x2, g.beamY, 4.5));
-        if(g.duration === 'sixteenth'){
-          var secondaryY = g.beamY - g.dir*8;
-          parts.push(beamBar(x1, x2, secondaryY, 4.5));
-        }
+        var secondaryY = g.beamY - g.dir*8;
+        var STUB = 8;
+        g.entries.forEach(function(e, k){
+          if(e.item.duration !== 'sixteenth') return;
+          var next = g.entries[k+1];
+          if(next && next.item.duration === 'sixteenth'){
+            parts.push(beamBar(stemXs[k], stemXs[k+1], secondaryY, 4.5));
+          } else if(!(k > 0 && g.entries[k-1].item.duration === 'sixteenth')){
+            // isolated sixteenth: partial beam stub toward its neighbour
+            if(k < g.entries.length - 1){ parts.push(beamBar(stemXs[k], stemXs[k]+STUB, secondaryY, 4.5)); }
+            else { parts.push(beamBar(stemXs[k]-STUB, stemXs[k], secondaryY, 4.5)); }
+          }
+        });
       });
     });
 
