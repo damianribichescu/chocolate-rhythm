@@ -140,6 +140,7 @@
   }
   #staffSvg *{ pointer-events:none; }
   #staffSvg .bg-click, #staffSvg .item-hit{ pointer-events:all; cursor:pointer; }
+  #staffSvg .item-hit.is-note{ cursor:ns-resize; touch-action:none; }
   #staffSvg .item-hit:hover{ fill:rgba(103,80,164,0.08); }
   .note-visual.playing ellipse,
   .note-visual.playing rect,
@@ -436,7 +437,7 @@
     <div class="staff-scroll">
       <svg id="staffSvg" viewBox="0 0 1510 300" xmlns="http://www.w3.org/2000/svg" aria-label="Two-bar musical staff, tap to place a note or rest"></svg>
     </div>
-    <p class="hint" id="hintText">Pick a duration and accidental above, then tap the staff at the pitch you want. Tap a placed note or rest to remove it.</p>
+    <p class="hint" id="hintText">Pick a duration and accidental above, then tap the staff at the pitch you want. Tap a placed note or rest to remove it, or drag a note up or down to change its pitch.</p>
     <div class="bar-meters">
       <div class="bar-meter">
         <span class="bar-meter-name"><svg class="choc-square" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="1" width="14" height="14" rx="2" fill="#5C3A21"/><line x1="8" y1="1" x2="8" y2="15" stroke="#3E2415" stroke-width="1.4"/><line x1="1" y1="8" x2="15" y2="8" stroke="#3E2415" stroke-width="1.4"/></svg>Bar 1</span>
@@ -900,7 +901,7 @@
           }
         }
         parts.push('<g class="note-visual" data-item-id="'+item.id+'">'+glyphInner+'</g>');
-        hitRects.push('<rect class="item-hit" data-item-id="'+item.id+'" x="'+(cx-24)+'" y="30" width="44" height="240" fill="transparent"/>');
+        hitRects.push('<rect class="item-hit'+(item.kind==='note'?' is-note':'')+'" data-item-id="'+item.id+'" x="'+(cx-24)+'" y="30" width="44" height="240" fill="transparent"/>');
       });
 
       // Draw the connecting beam bar(s) for each beam group, on top of the stems
@@ -1010,7 +1011,53 @@
     render();
   }
 
+  // Drag a placed note vertically to change its pitch
+  var dragState = null, suppressClick = false;
+  function findItemById(id){
+    for(var b=0; b<bars.length; b++){
+      for(var k=0; k<bars[b].length; k++){ if(bars[b][k].id === id) return bars[b][k]; }
+    }
+    return null;
+  }
+  document.getElementById('staffSvg').addEventListener('pointerdown', function(e){
+    if(isPlaying) return;
+    var t = e.target;
+    if(!(t.classList && t.classList.contains('is-note'))) return;
+    var item = findItemById(t.dataset.itemId);
+    if(!item) return;
+    dragState = {id: item.id, startY: e.clientY, moved: false};
+    // capture on the persistent <svg> so re-rendering the note (which replaces
+    // the pressed element) doesn't cancel the drag, especially on touch
+    try{ document.getElementById('staffSvg').setPointerCapture(e.pointerId); }catch(err){}
+    e.preventDefault();
+  });
+  window.addEventListener('pointermove', function(e){
+    if(!dragState) return;
+    if(!dragState.moved && Math.abs(e.clientY - dragState.startY) < 4) return;
+    dragState.moved = true;
+    var item = findItemById(dragState.id);
+    if(!item){ dragState = null; return; }
+    var i = Math.round((200 - getSVGCoords(e).y) / 10);
+    i = Math.max(0, Math.min(14, i));
+    if(i !== item.pitchIndex){ item.pitchIndex = i; render(); }
+  });
+  function endDrag(){
+    var ds = dragState;
+    dragState = null;
+    if(!ds) return;
+    if(ds.moved){ suppressClick = true; setTimeout(function(){ suppressClick = false; }, 300); }
+    else if(!isPlaying){
+      // plain tap on a note (pointer is captured by the svg, so no click
+      // reaches the note itself): delete it
+      removeItemById(ds.id);
+    }
+  }
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('pointercancel', function(){ dragState = null; });
+
+
   function onStaffClick(e){
+    if(suppressClick){ suppressClick = false; return; }
     if(isPlaying) return;
     var target = e.target;
     if(target.classList && target.classList.contains('item-hit')){
@@ -1207,10 +1254,10 @@
     var hint = document.getElementById('hintText');
     if(barCount === 2){
       subtitle.textContent = 'Build a two-bar phrase, then play it back';
-      hint.textContent = 'Pick a duration and accidental below, then tap either bar at the pitch you want. Tap a placed note or rest to remove it.';
+      hint.textContent = 'Pick a duration and accidental below, then tap either bar at the pitch you want. Tap a placed note or rest to remove it, or drag a note up or down to change its pitch.';
     } else {
       subtitle.textContent = 'Build one bar of music, then play it back';
-      hint.textContent = 'Pick a duration and accidental below, then tap the staff at the pitch you want. Tap a placed note or rest to remove it.';
+      hint.textContent = 'Pick a duration and accidental below, then tap the staff at the pitch you want. Tap a placed note or rest to remove it, or drag a note up or down to change its pitch.';
     }
   }
 
